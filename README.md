@@ -8,7 +8,7 @@ An open-source, wearable padel score tracker powered by the **ESP32-C3 SuperMini
 
 | **Watch Hardware Preview** | **Wokwi Wiring & Schematic** |
 | :---: | :---: |
-| ![ESP32-C3 Padel Watch Preview](docs/images/watch_preview.jpg) | ![ESP32-C3 Wiring Diagram](docs/images/wiring_diagram.png) |
+| <img src="docs/images/watch_preview.jpeg" alt="ESP32-C3 Padel Watch Preview" width="400"/> | <img src="docs/images/wiring_diagram.png" alt="ESP32-C3 Wiring Diagram" width="400"/> |
 
 ---
 
@@ -77,6 +77,8 @@ board = esp32-c3-devkitm-1
 framework = arduino
 monitor_speed = 115200
 lib_deps = 
+    adafruit/Adafruit SSD1306@^2.5.9
+    adafruit/Adafruit GFX Library@^1.11.9
     fmalpartida/LiquidCrystal@^1.5.0
 ```
 
