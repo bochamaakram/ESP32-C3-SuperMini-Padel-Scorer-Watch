@@ -1,0 +1,19 @@
+{
+	"folders": [
+		{
+			"name": "esp32",
+			"path": "../../../../Desktop/esp32"
+		},
+		{
+			"name": "esp32-c3",
+			"path": "../esp32-c3"
+		},
+		{
+			"name": "ESP32-C3 supermini watch Setup",
+			"path": "."
+		}
+	],
+	"settings": {
+		"liveServer.settings.multiRootWorkspaceName": "ESP32-C3 supermini watch Setup"
+	}
+}

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Padel Match Companion - ESP32-C3 BLE Watch</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0a0e17;
+      --card-bg: #131b2e;
+      --card-border: #1e2d4a;
+      --blue-primary: #0088ff;
+      --blue-glow: rgba(0, 136, 255, 0.3);
+      --red-primary: #ff3366;
+      --red-glow: rgba(255, 51, 102, 0.3);
+      --accent-green: #00e676;
+      --accent-yellow: #ffc107;
+      --text-main: #f0f4f8;
+      --text-muted: #8a99ad;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Outfit', -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #ffffff 0%, #0088ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    .ble-status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ff5252;
+      box-shadow: 0 0 10px rgba(255, 82, 82, 0.6);
+      transition: all 0.3s ease;
+    }
+
+    .dot.connected {
+      background: var(--accent-green);
+      box-shadow: 0 0 12px rgba(0, 230, 118, 0.8);
+    }
+
+    .dot.connecting {
+      background: var(--accent-yellow);
+      box-shadow: 0 0 12px rgba(255, 193, 7, 0.8);
+      animation: pulse 1s infinite alternate;
+    }
+
+    @keyframes pulse {
+      from { opacity: 0.4; }
+      to { opacity: 1; }
+    }
+
+    .status-text {
+      font-weight: 600;
+      font-size: 1rem;
+    }
+
+    .btn {
+      background: #1e2d4a;
+      color: #fff;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    }
+
+    .btn-ble {
+      background: linear-gradient(135deg, #0066cc, #0088ff);
+      box-shadow: 0 4px 15px var(--blue-glow);
+    }
+
+    .btn-ble:hover {
+      box-shadow: 0 6px 20px var(--blue-glow);
+    }
+
+    .btn-start {
+      background: linear-gradient(135deg, #00b09b, #96c93d);
+      color: #000;
+      font-weight: 700;
+    }
+
+    .btn-pause {
+      background: linear-gradient(135deg, #ff9900, #ff5500);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .btn-reset {
+      background: rgba(255, 51, 102, 0.15);
+      border: 1px solid var(--red-primary);
+      color: var(--red-primary);
+    }
+
+    /* Team Pairing Selector */
+    .section-title {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      font-weight: 700;
+    }
+
+    .team-pairing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+    }
+
+    .pair-card {
+      border: 2px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      background: #0d1322;
+    }
+
+    .pair-card:hover {
+      border-color: var(--text-muted);
+    }
+
+    .pair-card.selected-blue {
+      border-color: var(--blue-primary);
+      background: rgba(0, 136, 255, 0.1);
+      box-shadow: 0 0 15px var(--blue-glow);
+    }
+
+    .pair-card.selected-red {
+      border-color: var(--red-primary);
+      background: rgba(255, 51, 102, 0.1);
+      box-shadow: 0 0 15px var(--red-glow);
+    }
+
+    /* Match Control Center */
+    .controls-row {
+      display: flex;
+      justify-content: center;
+      gap: 16px;
+      margin-top: 10px;
+    }
+
+    .timer-display {
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 3.5rem;
+      font-weight: 700;
+      color: #fff;
+      margin: 10px 0;
+      letter-spacing: 2px;
+    }
+
+    .game-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      background: #1e2d4a;
+      color: var(--text-muted);
+    }
+
+    .game-badge.active {
+      background: rgba(0, 230, 118, 0.2);
+      color: var(--accent-green);
+      border: 1px solid var(--accent-green);
+    }
+
+    /* Scoreboard */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .score-card {
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      position: relative;
+    }
+
+    .score-card.blue {
+      background: linear-gradient(180deg, rgba(0, 136, 255, 0.15) 0%, rgba(13, 19, 34, 0.8) 100%);
+      border: 1px solid var(--blue-primary);
+    }
+
+    .score-card.red {
+      background: linear-gradient(180deg, rgba(255, 51, 102, 0.15) 0%, rgba(13, 19, 34, 0.8) 100%);
+      border: 1px solid var(--red-primary);
+    }
+
+    .team-label {
+      font-size: 1.1rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .blue .team-label { color: var(--blue-primary); }
+    .red .team-label { color: var(--red-primary); }
+
+    .score-value {
+      font-size: 4rem;
+      font-weight: 800;
+      font-family: 'JetBrains Mono', monospace;
+      margin: 10px 0;
+    }
+
+    .score-btn-group {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .score-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      font-size: 1.2rem;
+      font-weight: bold;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease;
+    }
+
+    .score-btn:active { transform: scale(0.9); }
+    .blue .score-btn { background: var(--blue-primary); color: #fff; }
+    .red .score-btn { background: var(--red-primary); color: #fff; }
+
+    /* Log section */
+    .log-box {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      background: #070a10;
+      border: 1px solid #1a2438;
+      border-radius: 10px;
+      padding: 12px;
+      max-height: 120px;
+      overflow-y: auto;
+    }
+
+    .log-item {
+      padding: 3px 0;
+      color: var(--text-muted);
+      border-bottom: 1px solid #101726;
+    }
+
+    .log-item span.time { color: #52637a; }
+    .log-item span.tag { color: var(--blue-primary); font-weight: 600; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎾 Padel Watch BLE App</h1>
+    <p>Pair ESP32-C3 watches, control game status, and track scores live</p>
+  </header>
+
+  <div class="container">
+    
+    <!-- BLE Connection Card -->
+    <div class="card">
+      <div class="ble-status-bar">
+        <div class="status-indicator">
+          <div id="statusDot" class="dot"></div>
+          <div>
+            <div id="statusText" class="status-text">Disconnected</div>
+            <div id="deviceText" style="font-size: 0.8rem; color: var(--text-muted);">No Watch Paired</div>
+          </div>
+        </div>
+        <button id="btnConnect" class="btn btn-ble">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M7 7l10 10-5 5V2l5 5L7 17"></path>
+          </svg>
+          Pair Watch (BLE)
+        </button>
+      </div>
+    </div>
+
+    <!-- Team Pairing Card -->
+    <div class="card">
+      <div class="section-title">Assign Watch Role</div>
+      <div class="team-pairing-grid">
+        <div id="pairBlue" class="pair-card" onclick="setWatchTeam('BLUE')">
+          <div style="font-weight: 700; color: var(--blue-primary);">TEAM BLUE</div>
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Assign watch to Blue Team</div>
+        </div>
+        <div id="pairRed" class="pair-card" onclick="setWatchTeam('RED')">
+          <div style="font-weight: 700; color: var(--red-primary);">TEAM RED</div>
+          <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">Assign watch to Red Team</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Match Timer & Game Controls -->
+    <div class="card" style="text-align: center;">
+      <div id="gameBadge" class="game-badge">PAUSED</div>
+      <div id="timerDisplay" class="timer-display">00:00</div>
+      
+      <div class="controls-row">
+        <button class="btn btn-start" onclick="sendControl('START')">▶ START GAME</button>
+        <button class="btn btn-pause" onclick="sendControl('PAUSE')">⏸ PAUSE</button>
+        <button class="btn btn-reset" onclick="sendControl('RESET')">↺ RESET</button>
+      </div>
+    </div>
+
+    <!-- Scoreboard -->
+    <div class="scoreboard">
+      <!-- Blue Team Card -->
+      <div class="score-card blue">
+        <div class="team-label">Team Blue</div>
+        <div id="blueScoreText" class="score-value">0</div>
+        <div class="score-btn-group">
+          <button class="score-btn" onclick="adjustScore('BLUE', -1)">-</button>
+          <button class="score-btn" onclick="adjustScore('BLUE', 1)">+</button>
+        </div>
+      </div>
+
+      <!-- Red Team Card -->
+      <div class="score-card red">
+        <div class="team-label">Team Red</div>
+        <div id="redScoreText" class="score-value">0</div>
+        <div class="score-btn-group">
+          <button class="score-btn" onclick="adjustScore('RED', -1)">-</button>
+          <button class="score-btn" onclick="adjustScore('RED', 1)">+</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- BLE Telemetry Logs -->
+    <div class="card">
+      <div class="section-title">BLE Telemetry & Telemetry Feed</div>
+      <div id="logBox" class="log-box">
+        <div class="log-item"><span class="time">[System]</span> Web Bluetooth initialized. Click 'Pair Watch (BLE)' to connect.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // BLE Service & Characteristic UUIDs (must match main.cpp)
+    const SERVICE_UUID      = "4fafc201-1fb5-459e-8fcc-c5c9c331914b";
+    const CONTROL_CHAR_UUID = "beb5483e-36e1-4688-b7f5-ea07361b26a8";
+    const TEAM_CHAR_UUID    = "8ec94004-524f-43f4-836d-0d6a000384c6";
+    const SCORE_CHAR_UUID   = "e3223119-9445-4e96-a4a1-85358c4046a2";
+
+    const padelScores = ["0", "15", "30", "40", "GAME!"];
+    let blueScoreIdx = 0;
+    let redScoreIdx = 0;
+
+    let bleDevice = null;
+    let controlChar = null;
+    let teamChar = null;
+    let scoreChar = null;
+
+    let matchTimer = null;
+    let elapsedSeconds = 0;
+    let isRunning = false;
+
+    // DOM Elements
+    const btnConnect = document.getElementById('btnConnect');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const deviceText = document.getElementById('deviceText');
+    const blueScoreText = document.getElementById('blueScoreText');
+    const redScoreText = document.getElementById('redScoreText');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const gameBadge = document.getElementById('gameBadge');
+    const logBox = document.getElementById('logBox');
+    const pairBlue = document.getElementById('pairBlue');
+    const pairRed = document.getElementById('pairRed');
+
+    function addLog(msg, tag = "BLE") {
+      const time = new Date().toLocaleTimeString();
+      const div = document.createElement('div');
+      div.className = 'log-item';
+      div.innerHTML = `<span class="time">[${time}]</span> <span class="tag">[${tag}]</span> ${msg}`;
+      logBox.insertBefore(div, logBox.firstChild);
+    }
+
+    function updateScoreUI() {
+      blueScoreText.textContent = padelScores[blueScoreIdx];
+      redScoreText.textContent = padelScores[redScoreIdx];
+    }
+
+    function formatTimer(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, '0');
+      const s = (sec % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      if (!matchTimer) {
+        matchTimer = setInterval(() => {
+          if (isRunning) {
+            elapsedSeconds++;
+            timerDisplay.textContent = formatTimer(elapsedSeconds);
+          }
+        }, 1000);
+      }
+    }
+
+    function stopTimer() {
+      if (matchTimer) {
+        clearInterval(matchTimer);
+        matchTimer = null;
+      }
+    }
+
+    async function connectBLE() {
+      if (!navigator.bluetooth) {
+        alert("Web Bluetooth is not supported by your browser. Please use Chrome or Edge.");
+        return;
+      }
+
+      try {
+        statusDot.className = "dot connecting";
+        statusText.textContent = "Connecting...";
+        addLog("Requesting Bluetooth device...");
+
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ namePrefix: 'ESP32' }],
+          optionalServices: [SERVICE_UUID]
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', onDisconnected);
+        const server = await bleDevice.gatt.connect();
+
+        addLog("Connected to GATT Server! Fetching service...", "SUCCESS");
+        const service = await server.getPrimaryService(SERVICE_UUID);
+
+        controlChar = await service.getCharacteristic(CONTROL_CHAR_UUID);
+        teamChar    = await service.getCharacteristic(TEAM_CHAR_UUID);
+        scoreChar   = await service.getCharacteristic(SCORE_CHAR_UUID);
+
+        // Subscribe to Score notifications from Watch
+        await scoreChar.startNotifications();
+        scoreChar.addEventListener('characteristicvaluechanged', handleScoreNotification);
+
+        statusDot.className = "dot connected";
+        statusText.textContent = "Connected";
+        deviceText.textContent = bleDevice.name || "ESP32-C3-Watch";
+        btnConnect.textContent = "Disconnect Watch";
+        btnConnect.onclick = disconnectBLE;
+
+        addLog(`Watch ${bleDevice.name} fully paired & synchronized!`, "SUCCESS");
+
+      } catch (error) {
+        console.error("BLE Error:", error);
+        addLog(`Connection failed: ${error.message || error}`, "ERROR");
+        statusDot.className = "dot";
+        statusText.textContent = "Disconnected";
+      }
+    }
+
+    function disconnectBLE() {
+      if (bleDevice && bleDevice.gatt.connected) {
+        bleDevice.gatt.disconnect();
+      }
+    }
+
+    function onDisconnected() {
+      statusDot.className = "dot";
+      statusText.textContent = "Disconnected";
+      deviceText.textContent = "No Watch Paired";
+      btnConnect.textContent = "Pair Watch (BLE)";
+      btnConnect.onclick = connectBLE;
+      addLog("Watch disconnected.", "WARN");
+    }
+
+    function handleScoreNotification(event) {
+      const decoder = new TextDecoder('utf-8');
+      const value = decoder.decode(event.target.value);
+      addLog(`RX Watch State: ${value}`, "RX");
+
+      // Expected payload format: "B:<bIdx>,R:<rIdx>,STATE:<PLAY|PAUSE>,TEAM:<teamStr>"
+      const bMatch = value.match(/B:(\d+)/);
+      const rMatch = value.match(/R:(\d+)/);
+      const stateMatch = value.match(/STATE:(\w+)/);
+      const teamMatch = value.match(/TEAM:(.*)/);
+
+      if (bMatch) blueScoreIdx = parseInt(bMatch[1]);
+      if (rMatch) redScoreIdx = parseInt(rMatch[1]);
+      updateScoreUI();
+
+      if (stateMatch) {
+        if (stateMatch[1] === "PLAY" && !isRunning) {
+          isRunning = true;
+          gameBadge.textContent = "RUNNING";
+          gameBadge.className = "game-badge active";
+          startTimer();
+        } else if (stateMatch[1] === "PAUSE" && isRunning) {
+          isRunning = false;
+          gameBadge.textContent = "PAUSED";
+          gameBadge.className = "game-badge";
+          stopTimer();
+        }
+      }
+
+      if (teamMatch) {
+        const teamStr = teamMatch[1].trim();
+        if (teamStr.includes("BLUE")) {
+          pairBlue.className = "pair-card selected-blue";
+          pairRed.className = "pair-card";
+        } else if (teamStr.includes("RED")) {
+          pairRed.className = "pair-card selected-red";
+          pairBlue.className = "pair-card";
+        }
+      }
+    }
+
+    async function sendControl(cmd) {
+      if (cmd === 'START') {
+        isRunning = true;
+        gameBadge.textContent = "RUNNING";
+        gameBadge.className = "game-badge active";
+        startTimer();
+      } else if (cmd === 'PAUSE') {
+        isRunning = false;
+        gameBadge.textContent = "PAUSED";
+        gameBadge.className = "game-badge";
+      } else if (cmd === 'RESET') {
+        isRunning = false;
+        elapsedSeconds = 0;
+        blueScoreIdx = 0;
+        redScoreIdx = 0;
+        timerDisplay.textContent = "00:00";
+        gameBadge.textContent = "PAUSED";
+        gameBadge.className = "game-badge";
+        updateScoreUI();
+      }
+
+      if (controlChar) {
+        try {
+          const encoder = new TextEncoder();
+          await controlChar.writeValue(encoder.encode(cmd));
+          addLog(`Sent command: ${cmd}`, "TX");
+        } catch (e) {
+          addLog(`Failed to send cmd: ${e.message}`, "ERROR");
+        }
+      } else {
+        addLog(`Locally set ${cmd} (No BLE connection)`, "LOCAL");
+      }
+    }
+
+    async function setWatchTeam(team) {
+      if (team === 'BLUE') {
+        pairBlue.className = "pair-card selected-blue";
+        pairRed.className = "pair-card";
+      } else {
+        pairRed.className = "pair-card selected-red";
+        pairBlue.className = "pair-card";
+      }
+
+      if (teamChar) {
+        try {
+          const encoder = new TextEncoder();
+          await teamChar.writeValue(encoder.encode(team));
+          addLog(`Assigned watch to TEAM ${team}`, "TX");
+        } catch (e) {
+          addLog(`Failed to assign team: ${e.message}`, "ERROR");
+        }
+      } else {
+        addLog(`Selected TEAM ${team} (Connect BLE to sync)`, "LOCAL");
+      }
+    }
+
+    async function adjustScore(team, delta) {
+      if (team === 'BLUE') {
+        blueScoreIdx = Math.max(0, Math.min(padelScores.length - 1, blueScoreIdx + delta));
+      } else {
+        redScoreIdx = Math.max(0, Math.min(padelScores.length - 1, redScoreIdx + delta));
+      }
+      updateScoreUI();
+
+      if (scoreChar) {
+        try {
+          const payload = `B:${blueScoreIdx},R:${redScoreIdx}`;
+          const encoder = new TextEncoder();
+          await scoreChar.writeValue(encoder.encode(payload));
+          addLog(`Synced score: ${payload}`, "TX");
+        } catch (e) {
+          addLog(`Failed to sync score: ${e.message}`, "ERROR");
+        }
+      }
+    }
+
+    btnConnect.onclick = connectBLE;
+  </script>
+</body>
+</html>
